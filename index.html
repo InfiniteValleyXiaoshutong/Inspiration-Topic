@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LU的真心话大冒险</title>
+<style>
+  * { box-sizing: border-box; }
+
+  /* ===== 1. 背景图 ===== */
+  html {
+    height: 100%;
+    background: #ffffff url("真心话背景.png") center center / cover no-repeat fixed;
+    /* 也可以写成：background-image: url("images/bg.png"); */
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+
+    /* ===== 2. 半透明白色遮罩===== */
+    background: rgba(255, 255, 255, 0.55);
+
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px 18px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  h1 {
+    margin: 0 0 10px;
+    font-size: clamp(20px, 3.8vw, 38px);
+    font-weight: 900;
+    color: #111111;
+    letter-spacing: 3px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* ===== 正上方题目显示区：固定高度 ===== */
+  #questionBox {
+    width: min(84vw, 56vh, 680px);
+    height: clamp(88px, 12vh, 116px);
+    background: #f2f9ff;
+    border: 2px solid #bde5ff;
+    border-radius: 16px;
+    padding: 8px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: left;
+    color: #000000;
+    font-weight: 800;
+    font-size: clamp(14px, 1.9vw, 20px);
+    line-height: 1.45;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+
+  #qNum {
+    flex: 0 0 auto;
+    color: #0288d1;
+    font-weight: 900;
+    font-size: 1.15em;
+  }
+
+  #qText {
+    flex: 0 1 auto;
+    word-break: break-word;
+  }
+
+  .wheel-wrap {
+    position: relative;
+    width: min(80vw, 46vh, 620px);
+    aspect-ratio: 1 / 1;
+    flex-shrink: 0;
+  }
+
+  #wheel {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 50%;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+
+  #numLayer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+
+  /* 指针层：纯白色指针 + 柔和阴影 */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .30));
+  }
+
+  .controls {
+    display: flex;
+    gap: clamp(16px, 4vw, 48px);
+    margin-top: clamp(12px, 2.4vh, 26px);
+  }
+
+  button {
+    font-family: inherit;
+    font-size: clamp(16px, 2.2vw, 22px);
+    font-weight: 800;
+    letter-spacing: 4px;
+    text-indent: 4px;
+    color: #0d4f74;
+    background: #C5E1F6;
+    border: none;
+    border-radius: 999px;
+    padding: clamp(9px, 1.3vh, 15px) clamp(28px, 6vw, 60px);
+    cursor: pointer;
+    box-shadow: 0 5px 0 #a5cbe8;
+    transition: transform .08s ease, box-shadow .08s ease, background .2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:hover { background: #b6d9f3; }
+  button:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #a5cbe8;
+  }
+</style>
+</head>
+<body>
+
+  <h1>LU的真心话大冒险</h1>
+
+  <div id="questionBox">
+    <span id="qNum">1</span>
+    <span id="qText">害怕主动表白以后，连朋友都做不成吗？</span>
+  </div>
+
+  <div class="wheel-wrap">
+    <canvas id="wheel" width="720" height="720"></canvas>
+    <canvas id="numLayer" width="720" height="720"></canvas>
+
+    <svg class="overlay" viewBox="0 0 720 720" preserveAspectRatio="xMidYMid meet">
+      <polygon points="360,205 336,360 384,360"
+               fill="#ffffff" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="360" cy="360" r="34" fill="#ffffff"/>
+    </svg>
+  </div>
+
+  <div class="controls">
+    <button id="startBtn">开始</button>
+    <button id="stopBtn">停止</button>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  const wheelCanvas = document.getElementById('wheel');
+  const wctx = wheelCanvas.getContext('2d');
+  const numCanvas = document.getElementById('numLayer');
+  const nctx = numCanvas.getContext('2d');
+
+  const SIZE = 720;
+  const CX = SIZE / 2;
+  const CY = SIZE / 2;
+  const R = 350;
+
+  const N = 15;
+  const SECTOR = 360 / N;
+
+  const ITEMS = [
+    '害怕主动表白以后，连朋友都做不成吗？',
+    '有没有刻意隐藏心意，疏远喜欢的人？',
+    '你判断可以在一起最重要的标准是什么？',
+    '哪一件事，会让你觉得被坚定不移地爱着？',
+    '有没有骗过喜欢的人，是出于什么目的？',
+    '你是妻管严还是严管妻？',
+    '如果我们可以交换一个秘密，你最想知道我的什么？',
+    '被我冷落，你会主动找我还是硬抗？',
+    '有没有什么愿望想和我一起完成？',
+    '你想我们定哪条“绝不过夜”的规则？',
+    '你最近一次为我心动是什么时候？',
+    '你希望我用什么方式依赖你？',
+    '有没有什么话想对我说，却从未说出口？',
+    '我对你坏一点，你会反过来捉弄我吗？',
+    '我不回消息时，你会胡思乱想多久？'
+  ];
+
+  const PALETTE = ['#FFD1DC', '#F7F0E2', '#C5E0F2'];
+
+  const NUM_R = 290;
+  const NUM_FONT = 'bold 60px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+
+  function drawWheel() {
+    wctx.clearRect(0, 0, SIZE, SIZE);
+    for (let i = 0; i < N; i++) {
+      const centerDeg = -90 + i * SECTOR;
+      const a0 = (centerDeg - SECTOR / 2) * Math.PI / 180;
+      const a1 = (centerDeg + SECTOR / 2) * Math.PI / 180;
+      wctx.beginPath();
+      wctx.moveTo(CX, CY);
+      wctx.arc(CX, CY, R, a0, a1);
+      wctx.closePath();
+      wctx.fillStyle = PALETTE[i % PALETTE.length];
+      wctx.fill();
+      wctx.lineWidth = 3;
+      wctx.strokeStyle = '#ffffff';
+      wctx.stroke();
+    }
+    wctx.beginPath();
+    wctx.arc(CX, CY, R - 2, 0, Math.PI * 2);
+    wctx.lineWidth = 6;
+    wctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    wctx.stroke();
+  }
+
+  function drawNumbers() {
+    nctx.clearRect(0, 0, SIZE, SIZE);
+    nctx.font = NUM_FONT;
+    nctx.textAlign = 'center';
+    nctx.textBaseline = 'middle';
+    nctx.fillStyle = '#ffffff';
+    nctx.shadowColor = 'rgba(0,0,0,0.35)';
+    nctx.shadowBlur = 5;
+    for (let i = 0; i < N; i++) {
+      const rad = (-90 + i * SECTOR + angle) * Math.PI / 180;
+      const x = CX + Math.cos(rad) * NUM_R;
+      const y = CY + Math.sin(rad) * NUM_R;
+      nctx.fillText(String(i + 1), x, y);
+    }
+    nctx.shadowBlur = 0;
+    nctx.shadowColor = 'transparent';
+  }
+
+  const qNumEl = document.getElementById('qNum');
+  const qTextEl = document.getElementById('qText');
+  let lastIdx = -1;
+
+  function updateQuestion(idx) {
+    if (idx === lastIdx) return;
+    lastIdx = idx;
+    qNumEl.textContent = (idx + 1) + '.';
+    qTextEl.textContent = ITEMS[idx];
+  }
+
+  function currentIndex() {
+    const t = ((-angle) % 360 + 360) % 360;
+    return Math.round(t / SECTOR) % N;
+  }
+
+  let angle = 0;
+  let speed = 0;
+  let spinning = false;
+  let rafId = null;
+  let lastT = 0;
+
+  const MAX_SPEED = 1080;
+  const ACCEL = 2600;
+
+  function step(t) {
+    if (!spinning) return;
+    if (lastT === 0) lastT = t;
+    let dt = (t - lastT) / 1000;
+    lastT = t;
+    if (dt > 0.08) dt = 0.08;
+    speed = Math.min(MAX_SPEED, speed + ACCEL * dt);
+    angle = (angle + speed * dt) % 360;
+    wheelCanvas.style.transform = 'rotate(' + angle + 'deg)';
+    drawNumbers();
+    updateQuestion(currentIndex());
+    rafId = requestAnimationFrame(step);
+  }
+
+  function startSpin() {
+    if (spinning) return;
+    spinning = true;
+    speed = 0;
+    lastT = 0;
+    rafId = requestAnimationFrame(step);
+  }
+
+  function stopSpin() {
+    if (!spinning) return;
+    spinning = false;
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    drawNumbers();
+    updateQuestion(currentIndex());
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startSpin);
+  document.getElementById('stopBtn').addEventListener('click', stopSpin);
+
+  drawWheel();
+  drawNumbers();
+  updateQuestion(0);
+
+})();
+</script>
+</body>
+</html>
